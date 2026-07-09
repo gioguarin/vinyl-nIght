@@ -54,10 +54,12 @@ External APIs are never hit in tests — provider parsers and the export matcher
 
 ## Deploying
 
+The database is **PostgreSQL** (`DATABASE_URL`). For local dev, point it at any Postgres — a free [Neon](https://neon.tech) database works fine (or switch the provider in `prisma/schema.prisma` back to `sqlite` locally).
+
 The live feed uses **Server-Sent Events**, which want a long-lived Node process:
 
-- **Persistent Node host (Linode/Akamai, Fly, Railway — recommended):** `npm run build && npm start`. Use Postgres (`DATABASE_URL` + change the Prisma provider to `postgresql`, then `npx prisma migrate deploy`). Single instance only — the SSE bus is in-memory (multi-instance would need Redis pub/sub, deliberately out of v1 scope).
-- **Vercel/serverless:** function timeouts will keep killing the SSE stream. The client already falls back to 20-second polling of `/api/events/[id]/tracks` automatically, so the app still works — but if Vercel is the permanent home, skip SSE and rely on polling (PLAN.md §5).
+- **Persistent Node host (Linode/Akamai, Fly, Railway — recommended):** `npm run build && npm start` (start applies migrations first). Single instance only — the SSE bus is in-memory (multi-instance would need Redis pub/sub, deliberately out of v1 scope).
+- **Vercel:** import the repo, then in the project add a Postgres database (Storage → Neon) so `DATABASE_URL` is set; the `vercel-build` script applies migrations during build. Function timeouts kill long SSE streams, so the live feed automatically uses 20-second polling on `*.vercel.app` hosts (or anywhere with `NEXT_PUBLIC_FORCE_POLLING=1`).
 
 ## Security notes (v1 tradeoffs)
 

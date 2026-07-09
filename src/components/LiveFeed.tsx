@@ -115,7 +115,13 @@ export function LiveFeed({
       };
     }
 
-    if (typeof EventSource !== "undefined") {
+    // On serverless hosts (Vercel), function timeouts keep killing SSE
+    // streams — go straight to polling there (PLAN.md §5).
+    const forcePolling =
+      process.env.NEXT_PUBLIC_FORCE_POLLING === "1" ||
+      (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app"));
+
+    if (!forcePolling && typeof EventSource !== "undefined") {
       connect();
     } else {
       startPolling();
