@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { isHost, unauthorized } from "@/lib/auth";
 import { badRequest, findEventByIdOrSlug, notFound } from "@/lib/events";
 import { toPublicEvent } from "@/lib/serialize";
+import { publish } from "@/lib/bus";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -92,6 +93,10 @@ export async function PATCH(req: Request, { params }: Params) {
       include: { artists: true, _count: { select: { rsvps: true } } },
     });
   });
+
+  if (typeof data.status === "string" && data.status !== event.status) {
+    publish(event.id, { type: "status", status: data.status });
+  }
 
   return Response.json({ event: toPublicEvent(updated) });
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { PublicEvent } from "@/lib/types";
 import { useHostKey } from "@/lib/useHostKey";
 import { Button, Card, Input, Label, StatusBadge, Textarea } from "@/components/ui";
+import { TrackManager } from "@/components/TrackManager";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -137,7 +138,30 @@ function ConsoleBody({
         <p className="text-sm text-fade">
           RSVPs so far: <span className="text-cream">{event.rsvpCount}</span>
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {event.status === "upcoming" && (
+            <Button disabled={saving} onClick={() => patch({ status: "live" })}>
+              ● Go live
+            </Button>
+          )}
+          {event.status === "live" && (
+            <>
+              <Button variant="danger" disabled={saving} onClick={() => patch({ status: "ended" })}>
+                End event
+              </Button>
+              <Link
+                href={`/e/${event.slug}/live`}
+                className="rounded-lg border border-seam px-4 py-2 text-sm hover:border-amber hover:text-amber"
+              >
+                Live view →
+              </Link>
+            </>
+          )}
+          {event.status === "ended" && (
+            <Button variant="ghost" disabled={saving} onClick={() => patch({ status: "live" })}>
+              Re-open (back to live)
+            </Button>
+          )}
           <Link
             href={`/host/e/${event.slug}/listen?key=${hostKey}`}
             className="rounded-lg border border-seam px-4 py-2 text-sm hover:border-amber hover:text-amber"
@@ -146,6 +170,8 @@ function ConsoleBody({
           </Link>
         </div>
       </Card>
+
+      {event.status !== "upcoming" && <TrackManager eventId={event.id} hostKey={hostKey} />}
     </div>
   );
 }

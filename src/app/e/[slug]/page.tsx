@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import { findEventByIdOrSlug } from "@/lib/events";
 import { toPublicEvent } from "@/lib/serialize";
 import { fmtDate, fmtDateTime } from "@/lib/format";
+import Link from "next/link";
 import { StatusBadge } from "@/components/ui";
 import { RsvpForm } from "@/components/RsvpForm";
+import { LiveFeed } from "@/components/LiveFeed";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,20 @@ export default async function EventPage({ params }: Props) {
           </p>
         )}
       </header>
+
+      {event.status === "live" && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-fade">
+              Tonight&apos;s tracklist
+            </h2>
+            <Link href={`/e/${event.slug}/live`} className="text-xs text-amber hover:underline">
+              full-screen view →
+            </Link>
+          </div>
+          <LiveFeed eventId={event.id} />
+        </section>
+      )}
 
       {event.artists.length > 0 && (
         <section>
