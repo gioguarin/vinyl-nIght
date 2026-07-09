@@ -1,5 +1,7 @@
 # Vinyl Night 🎶
 
+**Live at [vinyl-night.vercel.app](https://vinyl-night.vercel.app)**
+
 A lightweight listening-party app. A phone near the speakers samples the room every 60 seconds, recognizes what's spinning, and builds the tracklist in real time. Attendees follow a live "Now Playing" feed on the event page, and the night ends with a one-click Spotify playlist export and a permanent recap page.
 
 Built with Next.js (App Router), TypeScript, Tailwind, Prisma (SQLite in dev), and Vitest. See `PLAN.md` for the full design.
