@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Event {
+  id          String              @id @default(cuid())
+  slug        String              @unique
+  title       String
+  description String?
+  venue       String?
+  coverImage  String?
+  startsAt    DateTime
+  endsAt      DateTime?
+  status      String              @default("upcoming") // upcoming | live | ended
+  hostKey     String              @unique // random token; proves host identity
+  playlistUrl String? // Spotify playlist URL saved after export
+  artists     Artist[]
+  tracks      Track[]
+  rsvps       Rsvp[]
+  samples     RecognitionSample[]
+  createdAt   DateTime            @default(now())
+}
+
+model Artist {
+  id      String  @id @default(cuid())
+  eventId String
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name    String
+  bio     String?
+  links   Json? // { instagram, soundcloud, bandcamp, ... }
+  order   Int     @default(0)
+}
+
+model Track {
+  id           String   @id @default(cuid())
+  eventId      String
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  title        String
+  artist       String
+  album        String?
+  artworkUrl   String?
+  isrc         String?
+  spotifyId    String?
+  provider     String // "audd" | "acrcloud" | "manual"
+  confidence   Float?
+  recognizedAt DateTime @default(now())
+  hidden       Boolean  @default(false) // host can hide false positives
+}
+
+model RecognitionSample {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  matched   Boolean
+  raw       Json? // provider response, for debugging
+  createdAt DateTime @default(now())
+}
+
+model Rsvp {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+}
+
+model SpotifyToken {
+  id           String   @id @default(cuid())
+  hostKey      String   @unique // ties the Spotify connection to an event's host
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
