@@ -27,6 +27,12 @@ interface LogEntry {
   text: string;
 }
 
+interface RecognitionStatus {
+  provider: string;
+  configured: boolean;
+  message?: string;
+}
+
 function Listener({ slug }: { slug: string }) {
   const hostKey = useHostKey(slug);
   const [running, setRunning] = useState(false);
@@ -36,6 +42,7 @@ function Listener({ slug }: { slug: string }) {
   const [lastTrack, setLastTrack] = useState<PublicTrack | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [recording, setRecording] = useState(false);
+  const [recStatus, setRecStatus] = useState<RecognitionStatus | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -65,6 +72,22 @@ function Listener({ slug }: { slug: string }) {
       addLog("info", "Wake lock unavailable — keep the screen on manually");
     }
   }, [addLog]);
+
+  // Check whether the recognition provider is configured server-side.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/recognition/status")
+      .then((res) => res.json())
+      .then((data: RecognitionStatus) => {
+        if (!cancelled) setRecStatus(data);
+      })
+      .catch(() => {
+        if (!cancelled) setRecStatus(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Re-acquire the wake lock when the tab becomes visible again.
   useEffect(() => {
@@ -225,6 +248,20 @@ function Listener({ slug }: { slug: string }) {
         <p className="text-xs uppercase tracking-widest text-fade">Listener</p>
         <h1 className="text-xl font-bold">Put me near the speakers 🔊</h1>
       </header>
+
+      {recStatus && (
+        <div
+          className={`rounded-lg border px-3 py-2 text-center text-sm ${
+            recStatus.configured
+              ? "border-signal/40 bg-signal/10 text-signal"
+              : "border-red-400/40 bg-red-950/30 text-red-300"
+          }`}
+        >
+          {recStatus.configured
+            ? `Recognition ready — ${recStatus.provider} configured ✓`
+            : `Recognition not configured ✗ ${recStatus.message ?? ""}`}
+        </div>
+      )}
 
       <div className="flex justify-center">
         <button
