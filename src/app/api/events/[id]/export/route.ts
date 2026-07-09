@@ -54,18 +54,13 @@ export async function POST(req: Request, { params }: Params) {
     );
   }
 
-  const meRes = await spotifyFetch(accessToken, "/me");
-  if (!meRes.ok) {
-    return Response.json({ error: "spotify_error", message: "Could not load Spotify profile" }, { status: 502 });
-  }
-  const me = await meRes.json();
-
   const playlistName = `${event.title} — ${event.startsAt.toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
   })}`;
-  const createRes = await spotifyFetch(accessToken, `/users/${encodeURIComponent(me.id)}/playlists`, {
+  // POST /me/playlists — the Feb 2026 Web API replaced /users/{id}/playlists.
+  const createRes = await spotifyFetch(accessToken, `/me/playlists`, {
     method: "POST",
     body: JSON.stringify({
       name: playlistName,
@@ -81,7 +76,8 @@ export async function POST(req: Request, { params }: Params) {
   // Add URIs in recognizedAt order, 100 per request (API limit).
   for (let i = 0; i < matched.length; i += 100) {
     const batch = matched.slice(i, i + 100).map((m) => m.uri);
-    const addRes = await spotifyFetch(accessToken, `/playlists/${playlist.id}/tracks`, {
+    // /playlists/{id}/items — the Feb 2026 Web API renamed /tracks to /items.
+    const addRes = await spotifyFetch(accessToken, `/playlists/${playlist.id}/items`, {
       method: "POST",
       body: JSON.stringify({ uris: batch }),
     });
