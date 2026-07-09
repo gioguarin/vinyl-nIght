@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { prisma } from "@/lib/db";
 import { findEventByIdOrSlug } from "@/lib/events";
-import { toPublicEvent } from "@/lib/serialize";
-import { fmtDate, fmtDateTime } from "@/lib/format";
+import { toPublicEvent, toPublicTrack } from "@/lib/serialize";
+import { fmtDate, fmtDateTime, timeAgo } from "@/lib/format";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui";
 import { RsvpForm } from "@/components/RsvpForm";
@@ -23,6 +24,17 @@ export default async function EventPage({ params }: Props) {
   const raw = await findEventByIdOrSlug(slug);
   if (!raw) notFound();
   const event = toPublicEvent(raw);
+
+  // Recap data: the permanent tracklist for ended events.
+  const recapTracks =
+    event.status === "ended"
+      ? (
+          await prisma.track.findMany({
+            where: { eventId: event.id, hidden: false },
+            orderBy: { recognizedAt: "asc" },
+          })
+        ).map(toPublicTrack)
+      : [];
 
   return (
     <div className="space-y-8">
@@ -62,6 +74,52 @@ export default async function EventPage({ params }: Props) {
             </Link>
           </div>
           <LiveFeed eventId={event.id} />
+        </section>
+      )}
+
+      {event.status === "ended" && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-fade">
+              The tracklist
+            </h2>
+            {event.playlistUrl && (
+              <a
+                href={event.playlistUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg bg-[#1db954] px-3 py-1.5 text-xs font-semibold text-black hover:opacity-90"
+              >
+                Listen on Spotify ↗
+              </a>
+            )}
+          </div>
+          {recapTracks.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-seam p-8 text-center text-sm text-fade">
+              No tracks were recognized at this event.
+            </p>
+          ) : (
+            <ol className="space-y-2">
+              {recapTracks.map((t, i) => (
+                <li key={t.id} className="flex items-center gap-3 rounded-lg border border-seam bg-groove p-3">
+                  <span className="w-6 shrink-0 text-right font-mono text-xs text-fade/60">{i + 1}</span>
+                  {t.artworkUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={t.artworkUrl} alt="" className="h-10 w-10 rounded object-cover" />
+                  ) : (
+                    <div className="h-10 w-10 rounded bg-sleeve" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{t.title}</div>
+                    <div className="truncate text-xs text-fade">
+                      {t.artist}
+                      {t.album ? ` · ${t.album}` : ""}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       )}
 

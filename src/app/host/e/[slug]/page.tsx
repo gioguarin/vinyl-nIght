@@ -6,6 +6,7 @@ import type { PublicEvent } from "@/lib/types";
 import { useHostKey } from "@/lib/useHostKey";
 import { Button, Card, Input, Label, StatusBadge, Textarea } from "@/components/ui";
 import { TrackManager } from "@/components/TrackManager";
+import { SpotifyExport } from "@/components/SpotifyExport";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -27,8 +28,10 @@ interface ArtistDraft {
 function HostConsole({ slug }: { slug: string }) {
   const hostKey = useHostKey(slug);
   const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [denied, setDenied] = useState(false);
+  const [fetchDenied, setFetchDenied] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [spotifyConnected, setSpotifyConnected] = useState(false);
+  const denied = hostKey === null || fetchDenied;
 
   const load = useCallback(async () => {
     if (!hostKey) return;
@@ -36,27 +39,23 @@ function HostConsole({ slug }: { slug: string }) {
     try {
       const res = await fetch(`/api/events/${slug}`, { headers: { "x-host-key": hostKey } });
       if (!res.ok) {
-        setDenied(true);
+        setFetchDenied(true);
         return;
       }
       const data = await res.json();
       if (!data.isHost) {
-        setDenied(true);
+        setFetchDenied(true);
         return;
       }
       setEvent(data.event);
+      setSpotifyConnected(!!data.spotifyConnected);
     } finally {
       setLoading(false);
     }
   }, [slug, hostKey]);
 
   useEffect(() => {
-    if (hostKey === undefined) return; // still resolving
-    if (hostKey === null) {
-      setDenied(true);
-      setLoading(false);
-      return;
-    }
+    if (typeof hostKey !== "string") return; // resolving, or denied (derived above)
     void load();
   }, [hostKey, load]);
 
@@ -74,16 +73,25 @@ function HostConsole({ slug }: { slug: string }) {
   if (loading || !event || !hostKey) {
     return <p className="text-center text-fade">Loading console…</p>;
   }
-  return <ConsoleBody event={event} hostKey={hostKey} onChange={setEvent} />;
+  return (
+    <ConsoleBody
+      event={event}
+      hostKey={hostKey}
+      spotifyConnected={spotifyConnected}
+      onChange={setEvent}
+    />
+  );
 }
 
 function ConsoleBody({
   event,
   hostKey,
+  spotifyConnected,
   onChange,
 }: {
   event: PublicEvent;
   hostKey: string;
+  spotifyConnected: boolean;
   onChange: (e: PublicEvent) => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -172,13 +180,23 @@ function ConsoleBody({
       </Card>
 
       {event.status !== "upcoming" && <TrackManager eventId={event.id} hostKey={hostKey} />}
+
+      {event.status !== "upcoming" && (
+        <SpotifyExport
+          eventSlug={event.slug}
+          eventId={event.id}
+          hostKey={hostKey}
+          connected={spotifyConnected}
+          playlistUrl={event.playlistUrl}
+        />
+      )}
     </div>
   );
 }
 
 function ShareLinks({ event, hostKey }: { event: PublicEvent; hostKey: string }) {
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  // Only mounts client-side (after the console fetch), so window is available.
+  const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
   if (!origin) return null;
   return (
     <Card>

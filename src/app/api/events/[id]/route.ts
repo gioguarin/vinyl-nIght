@@ -12,7 +12,11 @@ export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
   const event = await findEventByIdOrSlug(id);
   if (!event) return notFound();
-  return Response.json({ event: toPublicEvent(event), isHost: isHost(req, event) });
+  const host = isHost(req, event);
+  const spotifyConnected = host
+    ? !!(await prisma.spotifyToken.findUnique({ where: { hostKey: event.hostKey } }))
+    : undefined;
+  return Response.json({ event: toPublicEvent(event), isHost: host, spotifyConnected });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
